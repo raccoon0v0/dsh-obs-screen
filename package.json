@@ -1,0 +1,51 @@
+{
+  "name": "dsh-obs-screen",
+  "version": "1.2.0",
+  "description": "Realtime screen capture for DeepSeek Harness (DSH), powered by OBS Studio and obs-websocket. One tool call auto-starts OBS, grabs frames in ~15ms, and hands back JPEG paths.",
+  "type": "module",
+  "license": "MIT",
+  "author": "YG",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "obs",
+    "obs-websocket",
+    "screen-capture",
+    "screenshot",
+    "vision",
+    "agent-tools"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/[GITHUB_USER]/dsh-obs-screen.git"
+  },
+  "bugs": {
+    "url": "https://github.com/[GITHUB_USER]/dsh-obs-screen/issues"
+  },
+  "homepage": "https://github.com/[GITHUB_USER]/dsh-obs-screen#readme",
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "win32"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

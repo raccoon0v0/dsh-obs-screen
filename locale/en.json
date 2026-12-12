@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "OBS live screen capture",
+    "description": "Screen capture through OBS: the whole desktop, native windows and games that browser screenshots cannot reach, at 13–24 ms per frame — 5–10× faster. Starts OBS when it is not running and configures its WebSocket server, password and capture source automatically.",
+    "detail": "docs/DETAIL.md"
+  }
+}

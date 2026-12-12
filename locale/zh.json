@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "OBS 实时识屏",
+    "description": "从 OBS 抓屏给模型看：覆盖整个桌面、原生窗口与游戏——浏览器截图的盲区，单帧 13–24ms，比浏览器截图快 5–10 倍。OBS 未运行会自动拉起，WebSocket 服务器、密码与采集源全自动配置。",
+    "detail": "docs/DETAIL.md"
+  }
+}

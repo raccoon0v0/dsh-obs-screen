@@ -1,0 +1,4 @@
+- insert:
+    - id: obs-screen
+      name: dsh-obs-screen
+      config: {}
