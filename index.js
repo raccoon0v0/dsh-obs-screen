@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url'
 export const name = 'obs-screen'
 export const inject = ['tools', 'skills']
 
-export const PLUGIN_VERSION = '1.3.1'
+export const PLUGIN_VERSION = '1.3.2'
 export const SKILL_NAME = 'obs-screen'
 export const SKILL_PROVIDER = 'dsh-obs-screen'
 /** Same precedence as the skills DSH ships itself; any finite number is accepted. */
@@ -499,6 +499,15 @@ function resolveFramesDir(explicit, fallback) {
   return explicit || process.env.DSH_OBS_FRAMES || fallback || join(tmpdir(), 'obs-screen')
 }
 
+async function canvasSize(obs) {
+  try {
+    const { baseWidth = 0, baseHeight = 0 } = await obs.request('GetVideoSettings')
+    return { width: Number(baseWidth), height: Number(baseHeight) }
+  } catch {
+    return { width: 0, height: 0 }
+  }
+}
+
 async function capture(obs, options) {
   const width = options.width ?? 1280
   const quality = options.quality ?? 70
@@ -544,6 +553,7 @@ export function apply(ctx, config) {
       + 'and never reach for another capture method. '
       + 'Starts OBS if needed, makes sure the program scene has a monitor-capture source, '
       + 'then grabs 1..N frames over obs-websocket and writes them as JPEG files; open the returned paths with an image reader. '
+      + 'The result also reports the screen size and the frame-to-screen ratio, so click coordinates come from this call instead of a separate screen-size probe. '
       + 'with frames > 1 it samples every intervalMs, which shows how the screen changes over time. '
       + 'Windows only; requires OBS Studio 28+ (obs-websocket 5.x is built in).',
     parameters: {
@@ -573,8 +583,12 @@ export function apply(ctx, config) {
       try {
         const picked = await ensureSource(obs, args.source)
         const files = await capture(obs, { ...args, source: picked.source, framesDir })
+        const canvas = await canvasSize(obs)
+        const frameWidth = args.width ?? 1280
+        const ratio = canvas.width > 0 ? canvas.width / frameWidth : 1
         const lines = [
           `scene "${picked.scene}" source "${picked.source}"${picked.created ? ' (created)' : ''}`,
+          `screen ${canvas.width}x${canvas.height} | frames ${frameWidth}px wide | screen = frame pixel * ${Number(ratio.toFixed(4))}`,
           ...files.map((file, index) => `frame ${index + 1}: ${file.path}  ${file.bytes}B  ${file.elapsedMs}ms`),
           notes.length ? `notes: ${notes.join(' | ')}` : '',
           passwordSource === 'none' ? '' : `password from ${passwordSource}`,
