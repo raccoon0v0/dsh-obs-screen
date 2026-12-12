@@ -88,6 +88,7 @@ DSH 自带的识屏只有一条路：走浏览器。`snapshot`/`a11y` 读 DOM �
 - **连拍**：`frames` + `intervalMs`，一次调用采样一段变化过程
 - **密码自适应**：优先级为插件配置 → `DSH_OBS_PASSWORD` → 直接读 obs-websocket 的 `config.json`
 - **零依赖**：只用 Node 内置的 `node:child_process` / `node:fs` / WebSocket
+- **自带技能**：插件注册 `obs-screen` 技能进模型技能目录，新会话开局就知道「识屏一律用 `screen_look`」，不用每次提醒，也不会退回内置截图
 
 ### 要求
 
@@ -245,6 +246,8 @@ Division of labour: **do not screenshot what the DOM can read; screenshot what t
 
 ### What it does
 
+- Bundles an `obs-screen` skill: the plugin registers it into the agent's skill catalog, so a brand-new conversation already knows to call `screen_look` for any screen read instead of falling back to another capture path
+
 - **Auto-start**: if OBS is not running, launches `obs64.exe --multi`, waits for the port, then connects; on failure it rewrites the websocket config, restarts OBS and retries three times
 - **Background mode**: the OBS window is hidden after launch (`config.hideWindow: false` to keep it), capture keeps working, and `obs_window` brings it back on demand
 - **Auto-source**: reuses the existing `monitor_capture` source in the program scene, or creates one and scales it to the canvas
@@ -343,6 +346,10 @@ Un plugin pour DeepSeek Harness (DSH) qui transforme OBS Studio en moteur de cap
 | `screen_look` | Capture 1 à 10 images, renvoie le chemin absolu, la taille et la durée de chacune |
 | `screen_status` | Diagnostic en lecture seule : port websocket, authentification, version d'OBS, scène et sources |
 | `obs_window` | Masque / affiche / bascule / ferme la fenêtre OBS ; la capture continue même masquée |
+
+### Compétence embarquée
+
+Le plugin enregistre une compétence `obs-screen` dans le catalogue du modèle : une nouvelle conversation sait déjà que toute lecture d'écran passe par `screen_look`, sans consigne supplémentaire et sans retomber sur une autre méthode de capture.
 
 ### Pourquoi OBS
 
