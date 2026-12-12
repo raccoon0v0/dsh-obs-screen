@@ -16,12 +16,17 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export const name = 'obs-screen'
-export const inject = ['tools']
+export const inject = ['tools', 'skills']
 
-export const PLUGIN_VERSION = '1.2.0'
+export const PLUGIN_VERSION = '1.3.1'
+export const SKILL_NAME = 'obs-screen'
+export const SKILL_PROVIDER = 'dsh-obs-screen'
+/** Same precedence as the skills DSH ships itself; any finite number is accepted. */
+export const BUNDLED_SKILL_RANK = 600
 
 const DEFAULT_PORT = 4455
 const DEFAULT_SOURCE = 'DSH Screen Capture'
@@ -534,7 +539,10 @@ export function apply(ctx, config) {
   ctx.tools.register({
     name: 'screen_look',
     description:
-      'Look at the user\'s current screen in real time. Starts OBS if needed, makes sure the program scene has a monitor-capture source, '
+      'See the screen and return JPEG frames. This is the default screen-reading path on this machine: call it whenever the '
+      + 'user asks what is on screen, asks for a screenshot, or before acting on a GUI - never ask the user to take a screenshot '
+      + 'and never reach for another capture method. '
+      + 'Starts OBS if needed, makes sure the program scene has a monitor-capture source, '
       + 'then grabs 1..N frames over obs-websocket and writes them as JPEG files; open the returned paths with an image reader. '
       + 'with frames > 1 it samples every intervalMs, which shows how the screen changes over time. '
       + 'Windows only; requires OBS Studio 28+ (obs-websocket 5.x is built in).',
@@ -581,8 +589,9 @@ export function apply(ctx, config) {
   ctx.tools.register({
     name: 'screen_status',
     description:
-      'Health check for the OBS screen-capture path: websocket port, authentication, OBS version, current scene and its sources. '
-      + 'Read-only except for opening and closing the websocket connection.',
+      'Health check for the screen_look capture path: websocket port, authentication, OBS version, current scene and its sources. '
+      + 'Read-only except for opening and closing the websocket connection; call it when screen_look fails or this machine has not '
+      + 'captured the screen before.',
     parameters: {
       type: 'object',
       properties: { source: { type: 'string', description: 'check whether this source name exists in the scene' } },
@@ -674,6 +683,63 @@ export function apply(ctx, config) {
       return { ok: !failed, summary }
     },
   })
+
+  registerSkillProvider(ctx)
+}
+
+/**
+ * Ship the guidance as a skill the agent sees in its catalog at the start of every conversation,
+ * so a fresh session picks screen_look instead of asking the user for a screenshot.
+ */
+function registerSkillProvider(ctx) {
+  const registry = ctx?.skills
+  if (registry?.registerProvider === undefined) return
+
+  const directory = join(dirname(fileURLToPath(import.meta.url)), 'skills', SKILL_NAME)
+  const skillPath = join(directory, 'SKILL.md')
+
+  const read = async (signal) => {
+    const raw = await readFile(skillPath, { encoding: 'utf8', signal })
+    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(raw)
+    if (frontmatter === null) throw new Error('skills/obs-screen/SKILL.md has no front matter')
+    const description = /^description:\s*(.+)$/m.exec(frontmatter[1])?.[1]?.trim()
+    if (!description) throw new Error('skills/obs-screen/SKILL.md has no description')
+    return { description, content: raw.slice(frontmatter[0].length).trim() }
+  }
+
+  registry.registerProvider((control) => ({
+    name: SKILL_PROVIDER,
+    async list(options) {
+      try {
+        const { description } = await read(options?.signal)
+        return {
+          candidates: [
+            {
+              name: SKILL_NAME,
+              description,
+              invocation: { modelInvocable: true, userInvocable: true },
+              provider: SKILL_PROVIDER,
+              source: 'bundled',
+              rank: BUNDLED_SKILL_RANK,
+              resourceBase: { kind: 'directory', path: directory.split('\\').join('/') },
+              locator: skillPath,
+            },
+          ],
+          complete: true,
+        }
+      } catch (error) {
+        if (options?.signal?.aborted === true) throw error
+        ctx?.logger?.warn?.(`obs-screen: skill unavailable: ${String(error)}`)
+        control?.invalidate?.()
+        return { candidates: [], complete: true }
+      }
+    },
+    async get(candidate, options) {
+      const { locator: _locator, resourceBase: _resourceBase, rank: _rank, ...summary } = candidate
+      const { content } = await read(options?.signal)
+      return { ...summary, content }
+    },
+  }))
 }
 
 export const __internals = {
